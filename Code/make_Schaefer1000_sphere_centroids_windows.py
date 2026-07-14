@@ -77,40 +77,50 @@
 #   Parcels 555 and 908 are removed to match the 998-node cortical space
 #   used in the main propagation analyses.
 #
-#   The local WORK_DIR path must be modified before running the script.
+#   WORK_DIR is automatically set to the directory containing this script.
 # =============================================================================
 
 """
 make_Schaefer1000_sphere_centroids_windows.py
 
-功能：
-基于 fsaverage sphere surface 和 Schaefer2018 1000 parcels 7 networks annotation，
-计算每个 parcel 的 spherical centroid。
+Purpose
+-------
+Compute the spherical centroid of each parcel in the Schaefer2018
+1000-parcel, seven-network cortical parcellation using the fsaverage
+spherical surfaces and corresponding FreeSurfer annotation files.
 
-输入文件：
+Input files
+-----------
 1. fsaverage/surf/lh.sphere
 2. fsaverage/surf/rh.sphere
 3. label/lh.Schaefer2018_1000Parcels_7Networks_order.annot
 4. label/rh.Schaefer2018_1000Parcels_7Networks_order.annot
 
-输出文件：
+Output files
+------------
 1. Schaefer1000_fsaverage_sphere_centroids_7Networks.mat
 2. Schaefer1000_fsaverage_sphere_centroids_7Networks.csv
 
-核心输出变量：
-- sphere_xyz_Schaefer1000 : 1000 x 3
-- hemi_Schaefer1000       : 1000 x 1, 1 = LH, 2 = RH
+Core output variables
+---------------------
+- sphere_xyz_Schaefer1000 : 1000 x 3 spherical centroid coordinates
+- hemi_Schaefer1000       : 1000 x 1 hemisphere labels; 1 = LH, 2 = RH
 
-- sphere_xyz_Schaefer998  : 998 x 3
-- hemi_Schaefer998        : 998 x 1
-- keep_idx998             : 去除 ROI 555 和 908 后保留的原始 Schaefer1000 ROI 编号
+- sphere_xyz_Schaefer998  : 998 x 3 spherical centroid coordinates
+- hemi_Schaefer998        : 998 x 1 hemisphere labels
+- keep_idx998             : original Schaefer-1000 parcel indices retained
+                            after removing parcels 555 and 908
 - removed_roi             : [555; 908]
 
-说明：
-Schaefer annotation 中通常包含：
+Notes
+-----
+The Schaefer annotation files generally contain an additional label named:
+
     Background+FreeSurfer_Defined_Medial_Wall
-因此每个半球 annotation names 会显示 501 个标签。
-本代码会自动排除 background / medial wall，只保留 500 个真实 parcel。
+
+Therefore, the annotation file for each hemisphere may contain 501 label
+names. This script automatically excludes the background and medial-wall
+label and retains the 500 valid cortical parcels in each hemisphere.
 """
 
 from pathlib import Path
@@ -121,20 +131,31 @@ import nibabel as nib
 from scipy.io import savemat
 
 
-# ============================================================
-# 1. 设置路径
-# ============================================================
+# =============================================================================
+# 1. Set paths
+# =============================================================================
 
-WORK_DIR = Path(
-    r"D:\learn\phd_research\Code\network_dynamic\Intrinsic_Ignition"
-    r"\Figure_and_Data_PNAS_Matu\Schaefer1000_spin_files"
-)
+# Use the directory containing this script to avoid computer-specific
+# absolute paths.
+#
+# Place the fsaverage/ and label/ directories in the same directory as this
+# script.
+WORK_DIR = Path(__file__).resolve().parent
 
 lh_sphere_file = WORK_DIR / "fsaverage" / "surf" / "lh.sphere"
 rh_sphere_file = WORK_DIR / "fsaverage" / "surf" / "rh.sphere"
 
-lh_annot_file = WORK_DIR / "label" / "lh.Schaefer2018_1000Parcels_7Networks_order.annot"
-rh_annot_file = WORK_DIR / "label" / "rh.Schaefer2018_1000Parcels_7Networks_order.annot"
+lh_annot_file = (
+    WORK_DIR
+    / "label"
+    / "lh.Schaefer2018_1000Parcels_7Networks_order.annot"
+)
+
+rh_annot_file = (
+    WORK_DIR
+    / "label"
+    / "rh.Schaefer2018_1000Parcels_7Networks_order.annot"
+)
 
 required_files = [
     lh_sphere_file,
@@ -143,46 +164,54 @@ required_files = [
     rh_annot_file,
 ]
 
-for f in required_files:
-    if not f.exists():
-        raise FileNotFoundError(f"Cannot find file: {f}")
+for file_path in required_files:
+    if not file_path.exists():
+        raise FileNotFoundError(f"Cannot find file: {file_path}")
 
 print("All required input files exist.")
 print("WORK_DIR:", WORK_DIR)
 
 
-# ============================================================
-# 2. 工具函数
-# ============================================================
+# =============================================================================
+# 2. Utility functions
+# =============================================================================
 
 def normalize_rows(x):
     """
-    将每一行三维坐标归一化为单位向量。
+    Normalize each row of a coordinate matrix to a unit vector.
 
     Parameters
     ----------
-    x : ndarray, shape = n x 3
+    x : ndarray, shape = (n, 3)
+        Three-dimensional coordinate matrix.
 
     Returns
     -------
-    x_norm : ndarray, shape = n x 3
+    x_norm : ndarray, shape = (n, 3)
+        Row-normalized coordinate matrix.
     """
 
     norm = np.linalg.norm(x, axis=1, keepdims=True)
 
     if np.any(norm == 0):
-        raise ValueError("Zero-length vector found during row normalization.")
+        raise ValueError(
+            "Zero-length vector found during row normalization."
+        )
 
     return x / norm
 
 
 def is_background_or_medial_wall(name):
     """
-    判断 annotation label name 是否为 background / medial wall / unknown。
+    Determine whether an annotation label represents background, medial
+    wall, or an unknown region.
 
-    Schaefer annotation 中常见：
-    Background+FreeSurfer_Defined_Medial_Wall
-    这个标签不是有效 parcel，必须排除。
+    A common non-parcel label in the Schaefer annotation files is:
+
+        Background+FreeSurfer_Defined_Medial_Wall
+
+    This label must be excluded because it does not represent a valid
+    cortical parcel.
     """
 
     name_lower = name.lower()
@@ -195,68 +224,84 @@ def is_background_or_medial_wall(name):
         "???",
     ]
 
-    return any(k in name_lower for k in keywords)
+    return any(keyword in name_lower for keyword in keywords)
 
 
-def compute_centroid_one_hemi(sphere_file, annot_file, expected_n_parcels, hemi_name):
+def compute_centroid_one_hemi(
+    sphere_file,
+    annot_file,
+    expected_n_parcels,
+    hemi_name,
+):
     """
-    对单个半球计算 Schaefer parcel 的 spherical centroid。
+    Compute parcel-wise spherical centroids for one hemisphere.
 
     Parameters
     ----------
     sphere_file : Path
-        lh.sphere 或 rh.sphere。
+        Path to the lh.sphere or rh.sphere file.
 
     annot_file : Path
-        lh/rh.Schaefer2018_1000Parcels_7Networks_order.annot。
+        Path to the corresponding Schaefer2018 annotation file.
 
     expected_n_parcels : int
-        Schaefer1000 每个半球应该为 500 个 parcel。
+        Expected number of valid cortical parcels in the hemisphere.
+        For the Schaefer-1000 parcellation, each hemisphere contains
+        500 parcels.
 
     hemi_name : str
-        'LH' 或 'RH'。
+        Hemisphere name, either "LH" or "RH".
 
     Returns
     -------
-    centroids : ndarray, shape = 500 x 3
-        每个 parcel 的 spherical centroid。
+    centroids : ndarray, shape = (500, 3)
+        Parcel-wise spherical centroid coordinates.
 
     parcel_names : list[str]
-        每个 parcel 的名称，不包含 background / medial wall。
+        Parcel names after excluding background and medial-wall labels.
 
-    vertex_counts : ndarray, shape = 500
-        每个 parcel 包含的 surface vertices 数量。
+    vertex_counts : ndarray, shape = (500,)
+        Number of surface vertices assigned to each parcel.
     """
 
     print(f"\nProcessing {hemi_name} hemisphere")
 
-    # -------------------------
-    # 读取 sphere surface
-    # -------------------------
+    # -------------------------------------------------------------------------
+    # Read the spherical surface
+    # -------------------------------------------------------------------------
+
     vertices, faces = nib.freesurfer.read_geometry(str(sphere_file))
     vertices = vertices.astype(float)
 
-    # FreeSurfer sphere 坐标通常半径约为 100。
-    # spin test 只需要方向，因此这里归一化到单位球面。
+    # FreeSurfer spherical coordinates generally have a radius of
+    # approximately 100. Only the direction is needed for the spin test, so
+    # the coordinates are normalized to the unit sphere.
     vertices = normalize_rows(vertices)
 
-    # -------------------------
-    # 读取 annotation
-    # -------------------------
-    # orig_ids=False 时，labels 通常映射到 names 的索引：
-    # 0 可能是 Background+FreeSurfer_Defined_Medial_Wall
-    # 1-500 是真正的 Schaefer parcel
-    labels, ctab, names = nib.freesurfer.read_annot(str(annot_file), orig_ids=False)
+    # -------------------------------------------------------------------------
+    # Read the annotation file
+    # -------------------------------------------------------------------------
+
+    # When orig_ids=False, the labels generally correspond to indices in
+    # names:
+    #
+    #   0     may correspond to the background/medial-wall label
+    #   1–500 correspond to valid Schaefer parcels
+    labels, ctab, names = nib.freesurfer.read_annot(
+        str(annot_file),
+        orig_ids=False,
+    )
 
     if labels.shape[0] != vertices.shape[0]:
         raise ValueError(
-            f"{hemi_name}: annotation vertex number and sphere vertex number do not match. "
-            f"labels={labels.shape[0]}, vertices={vertices.shape[0]}"
+            f"{hemi_name}: annotation vertex number and sphere vertex "
+            f"number do not match. labels={labels.shape[0]}, "
+            f"vertices={vertices.shape[0]}"
         )
 
     names_str = [
-        n.decode("utf-8") if isinstance(n, bytes) else str(n)
-        for n in names
+        name.decode("utf-8") if isinstance(name, bytes) else str(name)
+        for name in names
     ]
 
     unique_valid_labels = np.unique(labels[labels >= 0])
@@ -265,21 +310,30 @@ def compute_centroid_one_hemi(sphere_file, annot_file, expected_n_parcels, hemi_
     print(f"{hemi_name}: annotation names = {len(names_str)}")
     print(f"{hemi_name}: unique labels = {len(unique_valid_labels)}")
 
-    # -------------------------
-    # 自动排除 background / medial wall
-    # -------------------------
+    # -------------------------------------------------------------------------
+    # Automatically exclude background and medial-wall labels
+    # -------------------------------------------------------------------------
+
     parcel_label_indices = []
     excluded_label_indices = []
 
-    for idx, name in enumerate(names_str):
-        if is_background_or_medial_wall(name):
-            excluded_label_indices.append(idx)
-        else:
-            parcel_label_indices.append(idx)
+    for label_index, label_name in enumerate(names_str):
 
-    print(f"{hemi_name}: excluded labels = {len(excluded_label_indices)}")
-    for idx in excluded_label_indices:
-        print(f"    excluded {idx}: {names_str[idx]}")
+        if is_background_or_medial_wall(label_name):
+            excluded_label_indices.append(label_index)
+        else:
+            parcel_label_indices.append(label_index)
+
+    print(
+        f"{hemi_name}: excluded labels = "
+        f"{len(excluded_label_indices)}"
+    )
+
+    for label_index in excluded_label_indices:
+        print(
+            f"    excluded {label_index}: "
+            f"{names_str[label_index]}"
+        )
 
     print(
         f"{hemi_name}: valid parcel labels after excluding medial wall = "
@@ -287,74 +341,111 @@ def compute_centroid_one_hemi(sphere_file, annot_file, expected_n_parcels, hemi_
     )
 
     if len(parcel_label_indices) != expected_n_parcels:
+
         print("\nAll annotation names:")
-        for i, n in enumerate(names_str):
-            print(i, n)
+
+        for label_index, label_name in enumerate(names_str):
+            print(label_index, label_name)
 
         raise ValueError(
             f"{hemi_name}: expected {expected_n_parcels} valid parcels, "
-            f"but got {len(parcel_label_indices)}. "
-            "Please check annotation label structure."
+            f"but obtained {len(parcel_label_indices)}. "
+            "Please check the annotation label structure."
         )
 
-    # -------------------------
-    # 计算每个真实 parcel 的 spherical centroid
-    # -------------------------
-    centroids = np.zeros((expected_n_parcels, 3), dtype=float)
-    vertex_counts = np.zeros(expected_n_parcels, dtype=int)
+    # -------------------------------------------------------------------------
+    # Compute the spherical centroid of each valid parcel
+    # -------------------------------------------------------------------------
+
+    centroids = np.zeros(
+        (expected_n_parcels, 3),
+        dtype=float,
+    )
+
+    vertex_counts = np.zeros(
+        expected_n_parcels,
+        dtype=int,
+    )
+
     parcel_names = []
 
-    for out_idx, label_idx in enumerate(parcel_label_indices):
+    for output_index, label_index in enumerate(parcel_label_indices):
 
-        vertex_idx = labels == label_idx
+        vertex_index = labels == label_index
 
-        if not np.any(vertex_idx):
+        if not np.any(vertex_index):
             raise ValueError(
-                f"{hemi_name}: parcel label index {label_idx} "
-                f"({names_str[label_idx]}) has no vertices."
+                f"{hemi_name}: parcel label index {label_index} "
+                f"({names_str[label_index]}) has no vertices."
             )
 
-        coords = vertices[vertex_idx, :]
+        coordinates = vertices[vertex_index, :]
 
-        # spherical centroid：
-        # 1. 对 parcel 内所有单位球面顶点坐标求均值；
-        # 2. 将均值向量重新归一化到单位球面。
-        centroid = coords.mean(axis=0)
+        # Spherical centroid calculation:
+        #
+        #   1. Compute the mean of all unit-sphere vertex coordinates within
+        #      the parcel.
+        #   2. Normalize the mean vector back to the unit sphere.
+        centroid = coordinates.mean(axis=0)
         centroid_norm = np.linalg.norm(centroid)
 
         if centroid_norm == 0:
             raise ValueError(
                 f"{hemi_name}: centroid norm is zero for parcel "
-                f"{label_idx} ({names_str[label_idx]})."
+                f"{label_index} ({names_str[label_index]})."
             )
 
         centroid = centroid / centroid_norm
 
-        centroids[out_idx, :] = centroid
-        vertex_counts[out_idx] = int(vertex_idx.sum())
-        parcel_names.append(names_str[label_idx])
+        centroids[output_index, :] = centroid
+        vertex_counts[output_index] = int(vertex_index.sum())
+        parcel_names.append(names_str[label_index])
 
-    print(f"{hemi_name}: completed {expected_n_parcels} parcels")
-    print(f"{hemi_name}: first parcel = {parcel_names[0]}")
-    print(f"{hemi_name}: last parcel  = {parcel_names[-1]}")
-    print(f"{hemi_name}: vertex count range = {vertex_counts.min()} - {vertex_counts.max()}")
+    print(
+        f"{hemi_name}: completed "
+        f"{expected_n_parcels} parcels"
+    )
+    print(
+        f"{hemi_name}: first parcel = "
+        f"{parcel_names[0]}"
+    )
+    print(
+        f"{hemi_name}: last parcel  = "
+        f"{parcel_names[-1]}"
+    )
+    print(
+        f"{hemi_name}: vertex count range = "
+        f"{vertex_counts.min()} - {vertex_counts.max()}"
+    )
 
     return centroids, parcel_names, vertex_counts
 
 
-# ============================================================
-# 3. 计算左右半球 1000 个 parcel centroid
-# ============================================================
+# =============================================================================
+# 3. Compute spherical centroids for all 1000 parcels
+# =============================================================================
 
 n_parcels_total = 1000
 n_parcels_hemi = 500
 
-sphere_xyz_Schaefer1000 = np.zeros((n_parcels_total, 3), dtype=float)
-hemi_Schaefer1000 = np.zeros((n_parcels_total, 1), dtype=int)
-vertex_count_Schaefer1000 = np.zeros((n_parcels_total, 1), dtype=int)
+sphere_xyz_Schaefer1000 = np.zeros(
+    (n_parcels_total, 3),
+    dtype=float,
+)
+
+hemi_Schaefer1000 = np.zeros(
+    (n_parcels_total, 1),
+    dtype=int,
+)
+
+vertex_count_Schaefer1000 = np.zeros(
+    (n_parcels_total, 1),
+    dtype=int,
+)
+
 roi_names_Schaefer1000 = []
 
-# 左半球：ROI 1-500
+# Left hemisphere: parcels 1–500
 lh_centroids, lh_names, lh_counts = compute_centroid_one_hemi(
     lh_sphere_file,
     lh_annot_file,
@@ -367,7 +458,7 @@ hemi_Schaefer1000[0:500, 0] = 1
 vertex_count_Schaefer1000[0:500, 0] = lh_counts
 roi_names_Schaefer1000.extend(lh_names)
 
-# 右半球：ROI 501-1000
+# Right hemisphere: parcels 501–1000
 rh_centroids, rh_names, rh_counts = compute_centroid_one_hemi(
     rh_sphere_file,
     rh_annot_file,
@@ -381,17 +472,33 @@ vertex_count_Schaefer1000[500:1000, 0] = rh_counts
 roi_names_Schaefer1000.extend(rh_names)
 
 
-# ============================================================
-# 4. 质量检查
-# ============================================================
+# =============================================================================
+# 4. Quality control
+# =============================================================================
 
-norms = np.linalg.norm(sphere_xyz_Schaefer1000, axis=1)
+norms = np.linalg.norm(
+    sphere_xyz_Schaefer1000,
+    axis=1,
+)
 
 print("\n========== Quality control ==========")
-print("sphere_xyz_Schaefer1000 shape:", sphere_xyz_Schaefer1000.shape)
-print("Norm range:", norms.min(), norms.max())
-print("LH parcels:", int(np.sum(hemi_Schaefer1000 == 1)))
-print("RH parcels:", int(np.sum(hemi_Schaefer1000 == 2)))
+print(
+    "sphere_xyz_Schaefer1000 shape:",
+    sphere_xyz_Schaefer1000.shape,
+)
+print(
+    "Norm range:",
+    norms.min(),
+    norms.max(),
+)
+print(
+    "LH parcels:",
+    int(np.sum(hemi_Schaefer1000 == 1)),
+)
+print(
+    "RH parcels:",
+    int(np.sum(hemi_Schaefer1000 == 2)),
+)
 print(
     "Vertex count range:",
     int(vertex_count_Schaefer1000.min()),
@@ -399,66 +506,121 @@ print(
 )
 
 if sphere_xyz_Schaefer1000.shape != (1000, 3):
-    raise ValueError("sphere_xyz_Schaefer1000 shape is not 1000 x 3.")
+    raise ValueError(
+        "sphere_xyz_Schaefer1000 shape is not 1000 x 3."
+    )
 
 if not np.all(np.isfinite(sphere_xyz_Schaefer1000)):
-    raise ValueError("sphere_xyz_Schaefer1000 contains NaN or Inf.")
+    raise ValueError(
+        "sphere_xyz_Schaefer1000 contains NaN or Inf."
+    )
 
 if np.max(np.abs(norms - 1)) > 1e-6:
-    raise ValueError("Some centroids are not unit vectors.")
+    raise ValueError(
+        "Some centroids are not unit vectors."
+    )
 
 if np.any(vertex_count_Schaefer1000 <= 0):
-    raise ValueError("Some parcels have zero vertices.")
+    raise ValueError(
+        "Some parcels have zero vertices."
+    )
 
 if len(roi_names_Schaefer1000) != 1000:
-    raise ValueError("roi_names_Schaefer1000 does not contain 1000 names.")
+    raise ValueError(
+        "roi_names_Schaefer1000 does not contain 1000 names."
+    )
 
 print("Quality control passed.")
 
 
-# ============================================================
-# 5. 生成 Schaefer998
-# ============================================================
+# =============================================================================
+# 5. Generate the Schaefer-998 representation
+# =============================================================================
 
-# 你主分析中去除的两个 Schaefer1000 ROI，MATLAB 风格编号
-removed_roi = np.array([555, 908], dtype=int).reshape(-1, 1)
+# Schaefer-1000 parcel indices removed in the main analysis.
+# The values follow MATLAB-style one-based indexing.
+removed_roi = np.array(
+    [555, 908],
+    dtype=int,
+).reshape(-1, 1)
 
-# 转为 Python 0-based index
+# Convert the removed parcel indices to Python zero-based indexing.
 removed_zero_based = removed_roi.flatten() - 1
 
-keep_mask = np.ones(n_parcels_total, dtype=bool)
+keep_mask = np.ones(
+    n_parcels_total,
+    dtype=bool,
+)
+
 keep_mask[removed_zero_based] = False
 
-# MATLAB 风格 1-based index
+# Generate retained parcel indices using MATLAB-style one-based indexing.
 keep_idx998 = np.where(keep_mask)[0] + 1
 keep_idx998 = keep_idx998.reshape(-1, 1)
 
-sphere_xyz_Schaefer998 = sphere_xyz_Schaefer1000[keep_mask, :]
-hemi_Schaefer998 = hemi_Schaefer1000[keep_mask, :]
-vertex_count_Schaefer998 = vertex_count_Schaefer1000[keep_mask, :]
+sphere_xyz_Schaefer998 = sphere_xyz_Schaefer1000[
+    keep_mask,
+    :,
+]
 
-roi_names_Schaefer1000_array = np.array(roi_names_Schaefer1000, dtype=object)
-roi_names_Schaefer998 = roi_names_Schaefer1000_array[keep_mask]
+hemi_Schaefer998 = hemi_Schaefer1000[
+    keep_mask,
+    :,
+]
+
+vertex_count_Schaefer998 = vertex_count_Schaefer1000[
+    keep_mask,
+    :,
+]
+
+roi_names_Schaefer1000_array = np.array(
+    roi_names_Schaefer1000,
+    dtype=object,
+)
+
+roi_names_Schaefer998 = roi_names_Schaefer1000_array[
+    keep_mask
+]
+
 roi_original_index998 = keep_idx998.copy()
 
 print("\n========== Schaefer998 ==========")
-print("Removed ROI:", removed_roi.flatten())
-print("sphere_xyz_Schaefer998 shape:", sphere_xyz_Schaefer998.shape)
-print("hemi_Schaefer998 shape:", hemi_Schaefer998.shape)
-print("Number of retained ROIs:", keep_idx998.shape[0])
+print(
+    "Removed ROI:",
+    removed_roi.flatten(),
+)
+print(
+    "sphere_xyz_Schaefer998 shape:",
+    sphere_xyz_Schaefer998.shape,
+)
+print(
+    "hemi_Schaefer998 shape:",
+    hemi_Schaefer998.shape,
+)
+print(
+    "Number of retained ROIs:",
+    keep_idx998.shape[0],
+)
 
 if sphere_xyz_Schaefer998.shape != (998, 3):
-    raise ValueError("sphere_xyz_Schaefer998 shape is not 998 x 3.")
+    raise ValueError(
+        "sphere_xyz_Schaefer998 shape is not 998 x 3."
+    )
 
 if hemi_Schaefer998.shape != (998, 1):
-    raise ValueError("hemi_Schaefer998 shape is not 998 x 1.")
+    raise ValueError(
+        "hemi_Schaefer998 shape is not 998 x 1."
+    )
 
 
-# ============================================================
-# 6. 保存 MAT 文件
-# ============================================================
+# =============================================================================
+# 6. Save the MAT file
+# =============================================================================
 
-out_mat = WORK_DIR / "Schaefer1000_fsaverage_sphere_centroids_7Networks.mat"
+out_mat = (
+    WORK_DIR
+    / "Schaefer1000_fsaverage_sphere_centroids_7Networks.mat"
+)
 
 savemat(
     out_mat,
@@ -472,8 +634,12 @@ savemat(
         "keep_idx998": keep_idx998,
         "removed_roi": removed_roi,
         "roi_original_index998": roi_original_index998,
-        "roi_names_Schaefer1000": roi_names_Schaefer1000_array.reshape(-1, 1),
-        "roi_names_Schaefer998": roi_names_Schaefer998.reshape(-1, 1),
+        "roi_names_Schaefer1000": (
+            roi_names_Schaefer1000_array.reshape(-1, 1)
+        ),
+        "roi_names_Schaefer998": (
+            roi_names_Schaefer998.reshape(-1, 1)
+        ),
     },
     do_compression=True,
 )
@@ -482,42 +648,60 @@ print("\nSaved MAT file:")
 print(out_mat)
 
 
-# ============================================================
-# 7. 保存 CSV 文件，便于人工检查
-# ============================================================
+# =============================================================================
+# 7. Save the CSV file for manual quality inspection
+# =============================================================================
 
 df = pd.DataFrame(
     {
         "roi_index_1000": np.arange(1, 1001),
-        "hemi": np.where(hemi_Schaefer1000.flatten() == 1, "LH", "RH"),
+        "hemi": np.where(
+            hemi_Schaefer1000.flatten() == 1,
+            "LH",
+            "RH",
+        ),
         "x": sphere_xyz_Schaefer1000[:, 0],
         "y": sphere_xyz_Schaefer1000[:, 1],
         "z": sphere_xyz_Schaefer1000[:, 2],
-        "vertex_count": vertex_count_Schaefer1000.flatten(),
+        "vertex_count": (
+            vertex_count_Schaefer1000.flatten()
+        ),
         "keep_in_998": keep_mask,
         "roi_name": roi_names_Schaefer1000,
     }
 )
 
-out_csv = WORK_DIR / "Schaefer1000_fsaverage_sphere_centroids_7Networks.csv"
-df.to_csv(out_csv, index=False, encoding="utf-8-sig")
+out_csv = (
+    WORK_DIR
+    / "Schaefer1000_fsaverage_sphere_centroids_7Networks.csv"
+)
+
+df.to_csv(
+    out_csv,
+    index=False,
+    encoding="utf-8-sig",
+)
 
 print("Saved CSV file:")
 print(out_csv)
 
 
-# ============================================================
-# 8. 额外打印几个关键 ROI，方便检查
-# ============================================================
+# =============================================================================
+# 8. Print selected parcels for additional quality inspection
+# =============================================================================
 
 print("\n========== Key ROI check ==========")
+
 for roi in [1, 500, 501, 555, 908, 1000]:
-    idx = roi - 1
+
+    index = roi - 1
+
     print(
         f"ROI {roi:4d} | "
-        f"hemi = {'LH' if hemi_Schaefer1000[idx, 0] == 1 else 'RH'} | "
-        f"name = {roi_names_Schaefer1000[idx]} | "
-        f"keep_in_998 = {bool(keep_mask[idx])}"
+        f"hemi = "
+        f"{'LH' if hemi_Schaefer1000[index, 0] == 1 else 'RH'} | "
+        f"name = {roi_names_Schaefer1000[index]} | "
+        f"keep_in_998 = {bool(keep_mask[index])}"
     )
 
 print("\nAll done.")
