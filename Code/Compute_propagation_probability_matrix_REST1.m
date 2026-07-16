@@ -30,7 +30,7 @@
 %   7. Save subject-level and group-level propagation probability matrices.
 %
 % Required input file:
-%   - REST1_MTC_20250331.mat
+%   - REST1_MTC_20250331.mat  HCP 7T resting-state BOLD time course
 %
 % Required variable in input file:
 %   - MTC : cell array, one cell per subject.
@@ -56,7 +56,7 @@ data_dir = pwd;
 
 input_file = fullfile(data_dir, 'REST1_MTC_20250331.mat');
 output_file = fullfile(data_dir, ...
-    'HCP_7T_173Subject_Schaefer1000_20251014_propagation_probability_REST1.mat');
+    'HCP_7T_173Subject_Schaefer998_Propagation_probability_REST1.mat');
 
 num_workers = 24;
 
@@ -210,7 +210,7 @@ delete(gcp('nocreate'));
 %% Compute group-level propagation probability matrix
 
 sum_NEW_activation_count_sum_group_REST1 = ...
-    mean(NEW_activation_count_sum_REST1, 3) * 100;
+    mean(NEW_activation_count_sum_REST1, 3);
 
 %% Visualize group-level propagation probability matrix
 
