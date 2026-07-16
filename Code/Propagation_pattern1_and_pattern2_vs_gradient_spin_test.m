@@ -31,7 +31,7 @@
 %   8. Save the spin-test results and null-distribution figure.
 %
 % Required input files:
-%   - SI_FIG9MSC_data_for_spintest_20260708.mat
+%   - Data_for_spin_test.mat
 %   - Schaefer1000_fsaverage_sphere_centroids_7Networks.mat
 %
 % Required functions:
