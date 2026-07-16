@@ -19,20 +19,17 @@
 % profiles using multiple clustering methods and validation metrics.
 %
 % Required input variable:
-%   - shortest_paths : 998 x 998 directed shortest-path matrix
+%   - shortest_paths : 998 x 998 stepwise propagation steps
 %
 % Main outputs:
 %   - sil_kmeans, ch_kmeans, db_kmeans
 %   - sil_hier,   ch_hier,   db_hier
-%   - sil_spec,   ch_spec,   db_spec
 %   - sil_med,    ch_med,    db_med
 %   - idx_kmeans_2, idx_hier_2, idx_spec_2, idx_med_2
 %
 % Notes:
 %   The final validation figure shows K-means, hierarchical clustering,
-%   and K-medoids, consistent with the original figure code. Spectral
-%   clustering is still computed and stored but is not shown in the final
-%   three-panel figure.
+%   and K-medoids, consistent with the original figure code. 
 
 %% Prepare clustering input
 load('path\shortest_paths.mat');
@@ -56,11 +53,6 @@ db_kmeans  = zeros(nK, 1);
 sil_hier = zeros(nK, 1);
 ch_hier  = zeros(nK, 1);
 db_hier  = zeros(nK, 1);
-
-% Spectral clustering
-sil_spec = zeros(nK, 1);
-ch_spec  = zeros(nK, 1);
-db_spec  = zeros(nK, 1);
 
 % K-medoids
 sil_med = zeros(nK, 1);
