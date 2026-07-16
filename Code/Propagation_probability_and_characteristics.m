@@ -99,7 +99,7 @@ cb = colorbar(ax);
 % Axis labels and title
 % =========================
 xlabel(ax, 'Target node', 'FontSize', label_fs);
-ylabel(ax, 'Source node', 'FontSize', label_fs);
+ylabel(ax, 'Seed node', 'FontSize', label_fs);
 % title(ax, 'Propagation probability matrix', ...
 %     'FontSize', title_fs, ...
 %     'FontWeight', 'bold');
@@ -192,7 +192,7 @@ cb = colorbar(ax);
 % Axis labels and title
 % =========================
 xlabel(ax, 'Target node', 'FontSize', label_fs);
-ylabel(ax, 'Source node', 'FontSize', label_fs);
+ylabel(ax, 'Seed node', 'FontSize', label_fs);
 % title(ax, 'Propagation asymmetry', ...
 %     'FontSize', title_fs, ...
 %     'FontWeight', 'bold');
@@ -218,7 +218,7 @@ clc
 load('path\Sublist173.mat');
 load('path\keep_subjID_final.mat');
 % Sublist173        : 173 x 1, subject order corresponding to the HCP-7T data
-% keep_subjID_final : 157 x 1, subject IDs retained after filtering
+% keep_subjID_final : 157 x 1, subject IDs retained after head motion control
 
 % Compute the group-level FC matrix
 
