@@ -25,7 +25,7 @@
 %   - hierarchy_index : 998 x 1 principal functional gradient
 %
 % Required external script:
-%   - Scheafer1000_7_read.m
+%   - Schaefer1000_7_functional_system_read.m
 %
 % Variables expected from Scheafer1000_7_read.m:
 %   - Networks7_idx_Scheafer1000 : 998 x 1 functional system labels
@@ -75,7 +75,7 @@ pattern_2_schaefer1000 = [ ...
 
 %% Read Schaefer-1000 7-network system labels
 
-run('path\Schaefer1000_7functionalsystem_read.m')
+run('path\Schaefer1000_7_functional_system_read.m')
 
 %% Prepare the functional gradient
 
@@ -138,7 +138,7 @@ annot_fs  = 12;
 axis_w    = 1.2;
 scatter_sz = 14;
 
-out_name = 'canonical_shortest-path_propagation_pattern_2';
+out_name = 'Canonical_shortest-path_propagation_pattern_2';
 
 % Create figure
 fig = figure('Color', 'w');
@@ -257,7 +257,7 @@ label_fs  = 12;
 annot_fs  = 12;
 axis_w    = 1.2;
 scatter_sz = 14;
-out_name = 'canonical_shortest-path_propagation_pattern_1';
+out_name = 'Canonical_shortest-path_propagation_pattern_1';
 
 % Create figure
 fig = figure('Color', 'w');
