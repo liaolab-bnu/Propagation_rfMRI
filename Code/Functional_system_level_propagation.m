@@ -24,12 +24,12 @@
 %   - FIG2A_Propagation_probability_matrix : 998 x 998 propagation probability matrix
 %
 % Required external script:
-%   - Scheafer1000_7_read.m
+%   - Schaefer1000_7_functional_system_read.m
 %
 % Variables expected from Scheafer1000_7_read.m:
-%   - Networks7_idx_Scheafer1000 : 998 x 1 functional system labels, values 1 to 7
+%   - Networks7_idx_Schaefer1000 : 998 x 1 functional system labels, values 1 to 7
 %   - unique_systems_name        : 7 x 1 cell array of functional system names
-%   - colors7                    : 7 x 3 RGB color matrix for functional systems
+%   - colors7                    : 7 x 3 RGB color matrix for seven functional systems
 %
 % Required toolbox:
 %   - Brain Connectivity Toolbox, for modularity_dir
@@ -196,7 +196,8 @@ set(gca, 'FontSize', 24);
 %% Retain stronger directed edges at the functional-system level
 clc
 groupMean_new_Global_threshold = groupMean_new;
-groupMean_new_Global_threshold(groupMean_new_Global_threshold < 0.03788) = 0;
+groupMean_new_Global_threshold(groupMean_new_Global_threshold < 0.03788) = 0; 
+% the global threshold was based on the number of connected components
 
 %% Create a directed graph for system-level network visualization
 clc
