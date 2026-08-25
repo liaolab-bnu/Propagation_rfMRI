@@ -23,7 +23,7 @@
 %   1. Load canonical propagation pattern 2 and the principal functional
 %      gradient.
 %   2. Load parcel-wise spherical coordinates and hemisphere labels.
-%   3. Calculate the observed Spearman spatial correlation.
+%   3. Calculate the observed Pearson spatial correlation.
 %   4. Generate hemisphere-preserving spherical rotations.
 %   5. Reassign rotated parcels using one-to-one Hungarian matching.
 %   6. Construct a spatial null distribution from 10,000 spin permutations.
@@ -43,7 +43,7 @@
 %   - Optimization Toolbox, when Hungarian matching is used
 %
 % Main output variables:
-%   - r_obs                  : observed Spearman spatial correlation
+%   - r_obs                  : observed Pearson spatial correlation
 %   - p_naive                : uncorrected parametric p-value
 %   - r_null                 : spin-based spatial null distribution
 %   - p_spin_two_tailed      : two-tailed spin-corrected p-value
@@ -59,7 +59,7 @@
 % Figure 4: Spin test for the spatial correlation between canonical
 % propagation pattern 2 and the principal functional gradient.
 %
-% The script calculates the observed Spearman correlation, constructs a
+% The script calculates the observed Pearson correlation, constructs a
 % spatial null distribution using hemisphere-preserving spherical
 % rotations, calculates spin-corrected p-values, and saves the results.
 %% ============================================================
@@ -193,11 +193,11 @@ sphere_xyz_valid = sphere_xyz_valid ./ vecnorm(sphere_xyz_valid, 2, 2);
 
 
 % =========================
-% 4. Calculate the observed Spearman correlation
+% 4. Calculate the observed Pearson correlation
 % =========================
 
 [r_obs, p_naive] = corr(x_valid, y_valid, ...
-    'Type', 'Spearman', ...
+    'Type', 'Pearson', ...
     'Rows', 'complete');
 
 fprintf('\nObserved spatial correlation:\n');
@@ -258,7 +258,7 @@ x_spin_all = x_valid(double(spin_idx));   % N x n_perm
 
 % Correlate each spun map with y_valid
 r_null = corr(x_spin_all, y_valid, ...
-    'Type', 'Spearman', ...
+    'Type', 'Pearson', ...
     'Rows', 'pairwise');
 
 r_null = r_null(:);
